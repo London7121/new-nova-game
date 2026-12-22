@@ -1,0 +1,122 @@
+/* Telegram injects theme and safe-area CSS variables; fall back to a dark NOVA palette. */
+:root {
+  --bg: var(--tg-theme-bg-color, #0b0f17);
+  --surface: var(--tg-theme-secondary-bg-color, #131a26);
+  --text: var(--tg-theme-text-color, #e7ecf5);
+  --muted: var(--tg-theme-hint-color, #8a95a8);
+  --accent: var(--tg-theme-button-color, #5ec8ff);
+  --accent-text: var(--tg-theme-button-text-color, #04121c);
+  --safe-top: max(var(--tg-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --safe-bottom: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --content-safe-top: var(--tg-content-safe-area-inset-top, 0px);
+  color-scheme: dark light;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  overscroll-behavior: none;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: var(--tg-viewport-stable-height, 100dvh);
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + var(--content-safe-top) + 10px) 16px 10px;
+  background: var(--surface);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.connection {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 20%, transparent);
+}
+.connection--online {
+  color: #4ade80;
+}
+.connection--degraded {
+  color: #facc15;
+}
+.connection--offline {
+  color: #f87171;
+}
+
+.screen {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 4px calc(var(--safe-bottom) + 6px);
+  background: var(--surface);
+}
+
+.nav-item {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.nav-item--active {
+  color: var(--accent-text);
+  background: var(--accent);
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

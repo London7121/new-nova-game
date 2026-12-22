@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+dist
+coverage
+apps/api/src/generated
+docs/AFTERWORLD_GDD_v1.0.md
