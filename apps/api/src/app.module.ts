@@ -13,7 +13,9 @@ import { resolveRequestId } from './common/request-id.js';
 import { createValidationPipe } from './common/validation.js';
 import { APP_CONFIG, ConfigModule, type AppConfig } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EconomyModule } from './economy/economy.module.js';
 import { HealthModule } from './health/health.module.js';
+import { HistoryModule } from './history/history.module.js';
 import { PlayersModule } from './players/players.module.js';
 import { WorldModule } from './world/world.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -46,6 +48,8 @@ import { RedisModule } from './redis/redis.module.js';
     AuthModule,
     PlayersModule,
     WorldModule,
+    HistoryModule,
+    EconomyModule,
   ],
   providers: [
     // Global guards run in this order: rate limit first, then authentication.

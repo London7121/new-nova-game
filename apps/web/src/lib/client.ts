@@ -2,15 +2,28 @@ import { z } from 'zod';
 
 import {
   authResponseSchema,
+  buildingCatalogResponseSchema,
+  buildingViewSchema,
+  cancelBuildingResponseSchema,
   discoverResponseSchema,
+  gatherJobViewSchema,
+  homeResponseSchema,
   mapResponseSchema,
+  worldHistoryResponseSchema,
   errorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
   meResponseSchema,
   successEnvelopeSchema,
   type AuthResponse,
+  type BuildingCatalogResponse,
+  type BuildingCode,
+  type BuildingView,
+  type CancelBuildingResponse,
   type DiscoverResponse,
+  type GatherJobView,
+  type HomeResponse,
   type MapResponse,
+  type WorldHistoryResponse,
   type ErrorCode,
   type MeResponse,
   type UpdateProfileRequest,
@@ -110,6 +123,49 @@ export class ApiClient {
       undefined,
       this.newKey(),
     );
+  }
+
+  getHome(): Promise<HomeResponse> {
+    return this.request(homeResponseSchema, 'GET', '/me/home');
+  }
+
+  getCatalog(): Promise<BuildingCatalogResponse> {
+    return this.request(buildingCatalogResponseSchema, 'GET', '/buildings/catalog');
+  }
+
+  startGather(siteId: string): Promise<GatherJobView> {
+    return this.request(
+      gatherJobViewSchema,
+      'POST',
+      `/sites/${siteId}/gather`,
+      undefined,
+      this.newKey(),
+    );
+  }
+
+  build(definitionCode: BuildingCode, tileId: string): Promise<BuildingView> {
+    return this.request(
+      buildingViewSchema,
+      'POST',
+      '/buildings',
+      { definitionCode, tileId },
+      this.newKey(),
+    );
+  }
+
+  cancelBuilding(buildingId: string): Promise<CancelBuildingResponse> {
+    return this.request(
+      cancelBuildingResponseSchema,
+      'POST',
+      `/buildings/${buildingId}/cancel`,
+      undefined,
+      this.newKey(),
+    );
+  }
+
+  getHistory(cursor?: string): Promise<WorldHistoryResponse> {
+    const query = cursor ? `?cursor=${cursor}` : '';
+    return this.request(worldHistoryResponseSchema, 'GET', `/world/history${query}`);
   }
 
   async logout(): Promise<void> {

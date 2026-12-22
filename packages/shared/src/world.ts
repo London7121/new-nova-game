@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { BUILDING_STATUSES, buildingCodeSchema } from './economy.js';
+
 /** Tiles per region side (product decision P3): a region is 32 × 32 tiles. */
 export const REGION_SIZE = 32;
 export const TILES_PER_REGION = REGION_SIZE * REGION_SIZE;
@@ -105,6 +107,26 @@ export const mapResponseSchema = z.object({
   regions: z.array(regionViewSchema),
   /** Undiscovered regions inside the window that can be discovered now. */
   frontier: z.array(regionCoordsSchema),
+  /** Starter claims inside the window; coordinates are global tiles. */
+  claims: z.array(
+    z.object({
+      originX: z.number().int(),
+      originY: z.number().int(),
+      size: z.number().int().positive(),
+      ownerName: z.string().nullable(),
+      mine: z.boolean(),
+    }),
+  ),
+  /** Standing buildings inside the window; coordinates are global tiles. */
+  structures: z.array(
+    z.object({
+      x: z.number().int(),
+      y: z.number().int(),
+      code: buildingCodeSchema,
+      status: z.enum(BUILDING_STATUSES),
+      mine: z.boolean(),
+    }),
+  ),
 });
 export type MapResponse = z.infer<typeof mapResponseSchema>;
 
@@ -126,6 +148,29 @@ export const discoverResponseSchema = z.object({
   discoveredByYou: z.boolean(),
 });
 export type DiscoverResponse = z.infer<typeof discoverResponseSchema>;
+
+/** `GET /world/history`: World Memory, newest first. */
+export const historyQuerySchema = z.object({
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type HistoryQuery = z.infer<typeof historyQuerySchema>;
+
+export const worldHistoryEntrySchema = z.object({
+  id: z.uuid(),
+  eventType: z.string(),
+  actorName: z.string().nullable(),
+  region: regionCoordsSchema.nullable(),
+  payload: z.record(z.string(), z.unknown()),
+  occurredAt: z.iso.datetime(),
+});
+export type WorldHistoryEntry = z.infer<typeof worldHistoryEntrySchema>;
+
+export const worldHistoryResponseSchema = z.object({
+  events: z.array(worldHistoryEntrySchema),
+  nextCursor: z.uuid().nullable(),
+});
+export type WorldHistoryResponse = z.infer<typeof worldHistoryResponseSchema>;
 
 /** The four orthogonal neighbours: discovery spreads only across shared edges. */
 export function orthogonalNeighbours({ x, y }: RegionCoords): RegionCoords[] {

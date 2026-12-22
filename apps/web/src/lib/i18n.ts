@@ -1,5 +1,7 @@
 import type {
+  BuildingCode,
   DisplayNameProblem,
+  ResourceCode,
   RegionArchetype,
   SupportedLanguage,
   Terrain,
@@ -22,7 +24,46 @@ interface Dictionary {
     accountBlocked: string;
     nameTaken: string;
     generic: string;
+    insufficient: string;
+    tileNotBuildable: string;
+    buildingLimit: string;
+    dependencyMissing: string;
+    depositDepleted: string;
+    jobInProgress: string;
+    notCancellable: string;
+    notAdjacent: string;
   };
+  resources: Record<ResourceCode, string>;
+  base: {
+    title: string;
+    guideTitle: string;
+    guideGather: string;
+    guideBuild: string;
+    guideDone: string;
+    deposit: string;
+    reserve: string;
+    gather: string;
+    gathering: string;
+    emptyTile: string;
+    pickTile: string;
+    build: string;
+    buildTime: string;
+    requires: string;
+    produces: string;
+    consumes: string;
+    storage: string;
+    perHour: string;
+    underConstruction: string;
+    active: string;
+    cancel: string;
+    cancelHint: string;
+    level: string;
+    storageCap: string;
+    efficiency: string;
+    terrainBlocked: string;
+    built: string;
+  };
+  buildings: Record<BuildingCode, { name: string; description: string }>;
   nameProblems: Record<DisplayNameProblem, string>;
   onboarding: {
     introTitle: string;
@@ -91,6 +132,62 @@ const uz: Dictionary = {
     accountBlocked: 'Hisobingiz faol emas.',
     nameTaken: 'Bu nom band. Boshqasini tanlang.',
     generic: 'Nimadir xato ketdi. Qayta urining.',
+    insufficient: 'Resurs yetarli emas.',
+    tileNotBuildable: 'Bu katakka qurib bo‘lmaydi.',
+    buildingLimit: 'Bu binodan boshqa qurib bo‘lmaydi.',
+    dependencyMissing: 'Avval kerakli binolarni quring.',
+    depositDepleted: 'Kon hozircha bo‘sh. Biroz kuting.',
+    jobInProgress: 'Yig‘ish allaqachon davom etmoqda.',
+    notCancellable: 'Bu binoni endi bekor qilib bo‘lmaydi.',
+    notAdjacent: 'Faqat ochilgan yerga qo‘shni hududni kashf etish mumkin.',
+  },
+  resources: {
+    MATTER: 'Materiya',
+    ENERGY: 'Energiya',
+    CRYSTAL: 'Billur',
+    DATA: 'Ma’lumot',
+    RELIC: 'Yodgorlik',
+  },
+  base: {
+    title: 'Mening yerim',
+    guideTitle: 'Birinchi qadamlar',
+    guideGather: '1. O‘rtadagi konni (◆) bosing va MATTER yig‘ing.',
+    guideBuild: '2. Bo‘sh katakni tanlab Wayfinder Beacon quring.',
+    guideDone: 'Beacon yondi! Uni xaritada ko‘rish mumkin, nomingiz Dunyo Xotirasiga yozildi.',
+    deposit: 'MATTER koni',
+    reserve: 'Zaxira',
+    gather: 'Yig‘ish',
+    gathering: 'Yig‘ilmoqda',
+    emptyTile: 'Bo‘sh katak',
+    pickTile: 'Katakni bosing: kon, bo‘sh joy yoki bino.',
+    build: 'Qurish',
+    buildTime: 'Vaqt',
+    requires: 'Kerak',
+    produces: 'Beradi',
+    consumes: 'Sarflaydi',
+    storage: 'Ombor',
+    perHour: 'soat',
+    underConstruction: 'Qurilmoqda',
+    active: 'Ishlamoqda',
+    cancel: 'Bekor qilish',
+    cancelHint: 'Narxning yarmi qaytariladi.',
+    level: 'Daraja',
+    storageCap: 'Ombor sig‘imi',
+    efficiency: 'Samaradorlik',
+    terrainBlocked: 'Suv yoki tog‘ ustiga qurib bo‘lmaydi.',
+    built: 'Qurilish boshlandi.',
+  },
+  buildings: {
+    WAYFINDER_BEACON: {
+      name: 'Wayfinder Beacon',
+      description: 'Yeringizni xaritada belgilaydi. Har o‘yinchiga bitta.',
+    },
+    FLUX_GENERATOR: { name: 'Flux Generator', description: 'Energiya ishlab chiqaradi.' },
+    DEPOT: { name: 'Depot', description: 'Har bir resurs uchun ombor sig‘imini oshiradi.' },
+    MATTER_EXTRACTOR: {
+      name: 'Matter Extractor',
+      description: 'Energiya sarflab MATTER qazib oladi.',
+    },
   },
   nameProblems: {
     TOO_SHORT: 'Kamida 3 ta belgi.',
@@ -196,6 +293,59 @@ const en: Dictionary = {
     accountBlocked: 'Your account is not active.',
     nameTaken: 'That name is taken. Choose another.',
     generic: 'Something went wrong. Try again.',
+    insufficient: 'Not enough resources.',
+    tileNotBuildable: 'You cannot build on this tile.',
+    buildingLimit: 'You cannot build more of this.',
+    dependencyMissing: 'Build the required buildings first.',
+    depositDepleted: 'The deposit is empty for now. Wait a little.',
+    jobInProgress: 'You are already gathering.',
+    notCancellable: 'This building can no longer be cancelled.',
+    notAdjacent: 'Only regions next to discovered land can be discovered.',
+  },
+  resources: {
+    MATTER: 'Matter',
+    ENERGY: 'Energy',
+    CRYSTAL: 'Crystal',
+    DATA: 'Data',
+    RELIC: 'Relic',
+  },
+  base: {
+    title: 'My land',
+    guideTitle: 'First steps',
+    guideGather: '1. Tap the deposit (◆) in the middle and gather MATTER.',
+    guideBuild: '2. Pick a free tile and build a Wayfinder Beacon.',
+    guideDone: 'Your Beacon is lit! It shows on the map and your name is in World Memory.',
+    deposit: 'MATTER deposit',
+    reserve: 'Reserve',
+    gather: 'Gather',
+    gathering: 'Gathering',
+    emptyTile: 'Free tile',
+    pickTile: 'Tap a tile: the deposit, free land or a building.',
+    build: 'Build',
+    buildTime: 'Time',
+    requires: 'Requires',
+    produces: 'Produces',
+    consumes: 'Uses',
+    storage: 'Storage',
+    perHour: 'h',
+    underConstruction: 'Under construction',
+    active: 'Running',
+    cancel: 'Cancel',
+    cancelHint: 'Half of the cost comes back.',
+    level: 'Level',
+    storageCap: 'Storage',
+    efficiency: 'Efficiency',
+    terrainBlocked: 'Nothing can be built on water or mountains.',
+    built: 'Construction started.',
+  },
+  buildings: {
+    WAYFINDER_BEACON: {
+      name: 'Wayfinder Beacon',
+      description: 'Marks your land on the map. One per player.',
+    },
+    FLUX_GENERATOR: { name: 'Flux Generator', description: 'Produces energy.' },
+    DEPOT: { name: 'Depot', description: 'Raises the storage cap of every resource.' },
+    MATTER_EXTRACTOR: { name: 'Matter Extractor', description: 'Mines MATTER using energy.' },
   },
   nameProblems: {
     TOO_SHORT: 'At least 3 characters.',

@@ -48,9 +48,33 @@ every deviation from the GDD.
 | GET    | `/api/v1/world`                                    | `WorldSummary`: world key, status, region size, generator version, discovered region count        |
 | GET    | `/api/v1/world/map`                                | `?x=&y=&radius=` (radius 0–2, default 1) → discovered regions in the window plus the frontier     |
 | GET    | `/api/v1/world/regions/:regionX/:regionY`          | `RegionView`, or 404 `REGION_NOT_DISCOVERED`                                                      |
-| POST   | `/api/v1/world/regions/:regionX/:regionY/discover` | → `{ region, discoveredByYou }`. Requires `Idempotency-Key`. 30/min per IP                        |
+| POST   | `/api/v1/world/regions/:regionX/:regionY/discover` | → `{ region, discoveredByYou }`. Requires `Idempotency-Key`. 30/min per IP. Costs 5 ENERGY        |
+| GET    | `/api/v1/world/history`                            | `?cursor=&limit=` → public World Memory events, newest first                                      |
+| GET    | `/api/v1/economy/resources`                        | The resource catalog                                                                              |
+| GET    | `/api/v1/me/inventory`                             | Settled balances and storage cap                                                                  |
+| GET    | `/api/v1/me/home`                                  | The base: claim tiles, deposit, buildings, gathering job, inventory, onboarding step              |
+| GET    | `/api/v1/me/progression`                           | Level, creation XP and the XP range of the level                                                  |
+| POST   | `/api/v1/sites/:siteId/gather`                     | Starts a 30 s gathering job → `GatherJobView`. Requires `Idempotency-Key`                         |
+| GET    | `/api/v1/buildings/catalog`                        | Building definitions: cost, time, effect, requirements, limit, XP                                 |
+| POST   | `/api/v1/buildings/preview`                        | `{ definitionCode, tileId }` → `{ allowed, reason, cost, missing }`. Changes nothing              |
+| POST   | `/api/v1/buildings`                                | `{ definitionCode, tileId }` → `BuildingView` (201). Requires `Idempotency-Key`                   |
+| GET    | `/api/v1/buildings/:buildingId`                    | One of your buildings                                                                             |
+| POST   | `/api/v1/buildings/:buildingId/cancel`             | Cancels construction → `{ building, refund }`. Requires `Idempotency-Key`                         |
 
-Schemas live in `packages/shared/src/auth.ts`, `player.ts` and `world.ts`.
+Schemas live in `packages/shared/src/auth.ts`, `player.ts`, `world.ts` and `economy.ts`.
+
+### Economy and buildings
+
+- The first economy call (`/me/home`, `/me/inventory`, gathering, building or
+  discovering) places the player's starter claim and pays the starter grant,
+  exactly once. Every economy call settles jobs and production first (see
+  ECONOMY.md).
+- Business rule errors are 422: `INSUFFICIENT_RESOURCES` (with `missing` or the
+  resource in `details`), `TILE_NOT_BUILDABLE`, `BUILDING_LIMIT_REACHED`,
+  `BUILDING_DEPENDENCY_MISSING` (with `requires`), `BUILDING_NOT_CANCELLABLE`,
+  `DEPOSIT_DEPLETED`. A second gathering job is 409 `JOB_IN_PROGRESS`.
+- `/world/map` also returns `claims` and `structures` in the window, with `mine`
+  set for the caller's own.
 
 ### World
 
@@ -101,7 +125,11 @@ rule as the issue message (`TOO_SHORT`, `TOO_LONG`, `INVALID_CHARACTERS`,
   claiming a unique name is a contested write.
 - `GET /world/map` takes `radius` (regions around `x, y`) instead of `zoom`
   (DECISIONS.md T28).
-- `GET /world/regions/:regionX/:regionY/sites`, `/world/history` and events come
-  in later sprints.
+- `GET /world/regions/:regionX/:regionY/sites` and events come in later sprints.
+- Added: `POST /sites/:siteId/gather` (P7; GDD §15 has no gathering endpoint),
+  `GET /me/home` (one call for the base screen) and `POST /buildings/preview`
+  returns the first failing rule instead of throwing.
+- `POST /buildings` takes no `settlementId` until settlements exist (Sprint 4).
+  `upgrade` and `repair` come with upgrades and durability in a later sprint.
 - `POST /auth/telegram` and `POST /auth/refresh` return `{ tokens, me, isNewUser }`;
   the GDD's "user summary" is the full `MeResponse`.

@@ -43,6 +43,14 @@ model User {
   idempotencyRecords IdempotencyRecord[]
   auditLogs          AuditLog[]
   discoveries        Discovery[]
+  inventories        Inventory[]
+  ledgerEntries      ResourceLedger[]
+  starterClaim       StarterClaim?
+  territories        Territory[]
+  sites              WorldSite[]
+  buildings          Building[]
+  jobs               ProductionJob[]
+  historyEvents      WorldHistory[]
 
   @@map("users")
 }
@@ -150,8 +158,13 @@ model WorldConfig {
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  regions     WorldRegion[]
-  discoveries Discovery[]
+  regions       WorldRegion[]
+  discoveries   Discovery[]
+  starterClaims StarterClaim[]
+  territories   Territory[]
+  sites         WorldSite[]
+  buildings     Building[]
+  history       WorldHistory[]
 
   @@map("world_configs")
 }
@@ -179,9 +192,12 @@ model WorldRegion {
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  world       WorldConfig @relation(fields: [worldId], references: [id], onDelete: Restrict)
-  tiles       WorldTile[]
-  discoveries Discovery[]
+  world         WorldConfig    @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  tiles         WorldTile[]
+  discoveries   Discovery[]
+  starterClaims StarterClaim[]
+  sites         WorldSite[]
+  history       WorldHistory[]
 
   @@unique([worldId, regionX, regionY])
   @@map("world_regions")
@@ -200,6 +216,9 @@ model WorldTile {
 
   region      WorldRegion @relation(fields: [regionId], references: [id], onDelete: Restrict)
   discoveries Discovery[]
+  territory   Territory?
+  site        WorldSite?
+  buildings   Building[]
 
   @@unique([regionId, localX, localY])
   @@map("world_tiles")
@@ -225,4 +244,267 @@ model Discovery {
   @@index([discoveredByUserId, discoveredAt(sort: Desc)])
   @@index([regionId])
   @@map("discoveries")
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 3: economy, claims, buildings, jobs, World Memory
+// ---------------------------------------------------------------------------
+
+model Resource {
+  code           String  @id @db.VarChar(24)
+  nameKey        String  @map("name_key") @db.VarChar(64)
+  descriptionKey String  @map("description_key") @db.VarChar(128)
+  maxStack       BigInt? @map("max_stack")
+  isTradeable    Boolean @default(true) @map("is_tradeable")
+
+  inventories Inventory[]
+  ledger      ResourceLedger[]
+
+  @@map("resources")
+}
+
+/// A player's stock of one resource. Settlement stock is added in Sprint 4
+/// (DECISIONS.md, correction 4). Changed only together with a ledger row.
+model Inventory {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  playerId     String   @map("player_id") @db.Uuid
+  resourceCode String   @map("resource_code") @db.VarChar(24)
+  quantity     BigInt   @default(0)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  player   User     @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  resource Resource @relation(fields: [resourceCode], references: [code], onDelete: Restrict)
+
+  @@unique([playerId, resourceCode])
+  @@map("inventories")
+}
+
+/// Append-only. Every inventory change writes exactly one row per resource;
+/// the unique idempotency key makes each change happen once.
+model ResourceLedger {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  playerId       String   @map("player_id") @db.Uuid
+  resourceCode   String   @map("resource_code") @db.VarChar(24)
+  delta          BigInt
+  balanceAfter   BigInt   @map("balance_after")
+  reasonCode     String   @map("reason_code") @db.VarChar(48)
+  referenceType  String?  @map("reference_type") @db.VarChar(32)
+  referenceId    String?  @map("reference_id") @db.Uuid
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  player   User     @relation(fields: [playerId], references: [id], onDelete: Restrict)
+  resource Resource @relation(fields: [resourceCode], references: [code], onDelete: Restrict)
+
+  @@index([playerId, createdAt(sort: Desc)])
+  @@index([referenceType, referenceId])
+  @@map("resource_ledger")
+}
+
+/// A player's personal starter claim (P4-P6): one 5 x 5 slot of a region.
+model StarterClaim {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  worldId   String   @map("world_id") @db.Uuid
+  regionId  String   @map("region_id") @db.Uuid
+  slot      Int      @db.SmallInt
+  /// Global tile coordinates of the top-left tile.
+  originX   Int      @map("origin_x")
+  originY   Int      @map("origin_y")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  world       WorldConfig @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  region      WorldRegion @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  territories Territory[]
+
+  @@unique([regionId, slot])
+  @@map("starter_claims")
+}
+
+enum TerritoryStatus {
+  CLAIMED
+  CONTESTED
+  PROTECTED
+}
+
+/// One owned tile. Settlement ownership is added in Sprint 4.
+model Territory {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  worldId     String          @map("world_id") @db.Uuid
+  tileId      String          @unique @map("tile_id") @db.Uuid
+  ownerUserId String          @map("owner_user_id") @db.Uuid
+  claimId     String?         @map("claim_id") @db.Uuid
+  status      TerritoryStatus
+  claimedAt   DateTime        @map("claimed_at") @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  world WorldConfig   @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  tile  WorldTile     @relation(fields: [tileId], references: [id], onDelete: Restrict)
+  owner User          @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  claim StarterClaim? @relation(fields: [claimId], references: [id], onDelete: Restrict)
+
+  @@index([ownerUserId])
+  @@map("territories")
+}
+
+enum SiteType {
+  DEPOSIT
+  ANOMALY
+  RUIN
+  LANDMARK
+}
+
+/// A resource deposit, anomaly, ruin or landmark on one tile.
+model WorldSite {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  worldId          String   @map("world_id") @db.Uuid
+  regionId         String   @map("region_id") @db.Uuid
+  tileId           String   @unique @map("tile_id") @db.Uuid
+  siteType         SiteType @map("site_type")
+  resourceCode     String?  @map("resource_code") @db.VarChar(24)
+  /// Who may gather here; null for sites open to everyone.
+  ownerUserId      String?  @map("owner_user_id") @db.Uuid
+  reserve          Int
+  reserveMax       Int      @map("reserve_max")
+  reserveUpdatedAt DateTime @map("reserve_updated_at") @db.Timestamptz(3)
+  version          Int      @default(0)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  world  WorldConfig     @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  region WorldRegion     @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  tile   WorldTile       @relation(fields: [tileId], references: [id], onDelete: Restrict)
+  owner  User?           @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  jobs   ProductionJob[]
+
+  @@index([ownerUserId])
+  @@map("world_sites")
+}
+
+/// Mirror of the building rules in packages/economy, written at startup.
+model BuildingDefinition {
+  id                  String  @id @default(uuid(7)) @db.Uuid
+  code                String  @unique @db.VarChar(48)
+  nameKey             String  @map("name_key") @db.VarChar(96)
+  category            String  @db.VarChar(32)
+  tier                Int     @db.SmallInt
+  baseCost            Json    @map("base_cost")
+  productionConfig    Json    @map("production_config")
+  dependencyConfig    Json    @map("dependency_config")
+  durabilityMax       Int     @map("durability_max")
+  constructionSeconds Int     @map("construction_seconds")
+  rulesetVersion      Int     @map("ruleset_version")
+  isActive            Boolean @default(true) @map("is_active")
+
+  buildings Building[]
+
+  @@map("building_definitions")
+}
+
+enum BuildingStatus {
+  PLANNED
+  UNDER_CONSTRUCTION
+  ACTIVE
+  DAMAGED
+  DISABLED
+  DESTROYED
+  CANCELLED
+}
+
+/// A tile holds at most one building that is not DESTROYED or CANCELLED
+/// (partial unique index in the migration, correction 1).
+model Building {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  worldId               String         @map("world_id") @db.Uuid
+  tileId                String         @map("tile_id") @db.Uuid
+  definitionId          String         @map("definition_id") @db.Uuid
+  ownerUserId           String         @map("owner_user_id") @db.Uuid
+  status                BuildingStatus
+  level                 Int            @default(1) @db.SmallInt
+  durability            Int
+  efficiencyBasisPoints Int            @default(10000) @map("efficiency_basis_points")
+  constructionStartedAt DateTime?      @map("construction_started_at") @db.Timestamptz(3)
+  activatedAt           DateTime?      @map("activated_at") @db.Timestamptz(3)
+  lastProcessedAt       DateTime?      @map("last_processed_at") @db.Timestamptz(3)
+  /// Production carry (thousandths of a unit per resource).
+  metadata              Json           @default("{}")
+  version               Int            @default(0)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  world      WorldConfig        @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  tile       WorldTile          @relation(fields: [tileId], references: [id], onDelete: Restrict)
+  definition BuildingDefinition @relation(fields: [definitionId], references: [id], onDelete: Restrict)
+  owner      User               @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  jobs       ProductionJob[]
+
+  @@index([ownerUserId])
+  @@index([status, lastProcessedAt])
+  @@map("buildings")
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+/// Timed server work: construction of a building or gathering at a site.
+model ProductionJob {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  buildingId     String?   @map("building_id") @db.Uuid
+  siteId         String?   @map("site_id") @db.Uuid
+  jobType        String    @map("job_type") @db.VarChar(32)
+  status         JobStatus
+  startedAt      DateTime  @map("started_at") @db.Timestamptz(3)
+  dueAt          DateTime  @map("due_at") @db.Timestamptz(3)
+  processedAt    DateTime? @map("processed_at") @db.Timestamptz(3)
+  inputSnapshot  Json      @default("{}") @map("input_snapshot")
+  outputSnapshot Json?     @map("output_snapshot")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  building Building?  @relation(fields: [buildingId], references: [id], onDelete: Restrict)
+  site     WorldSite? @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  @@index([status, dueAt])
+  @@index([userId, status])
+  @@index([buildingId])
+  @@map("production_jobs")
+}
+
+enum HistoryVisibility {
+  PUBLIC
+  SETTLEMENT
+  PRIVATE
+}
+
+/// World Memory (GDD §10). Append-only; minimal in Sprint 3, extended in Sprint 5.
+model WorldHistory {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  worldId        String            @map("world_id") @db.Uuid
+  actorUserId    String?           @map("actor_user_id") @db.Uuid
+  eventType      String            @map("event_type") @db.VarChar(48)
+  subjectType    String?           @map("subject_type") @db.VarChar(32)
+  subjectId      String?           @map("subject_id") @db.Uuid
+  regionId       String?           @map("region_id") @db.Uuid
+  visibility     HistoryVisibility
+  payload        Json              @default("{}")
+  rulesetVersion Int               @map("ruleset_version")
+  occurredAt     DateTime          @map("occurred_at") @db.Timestamptz(3)
+
+  world  WorldConfig  @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  actor  User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  region WorldRegion? @relation(fields: [regionId], references: [id], onDelete: Restrict)
+
+  @@index([worldId, occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([subjectType, subjectId])
+  @@map("world_history")
 }

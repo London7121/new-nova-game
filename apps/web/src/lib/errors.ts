@@ -22,6 +22,22 @@ export function describeError(error: unknown, t: Dictionary): string {
       return error.reason === AuthFailureReason.INIT_DATA_EXPIRED
         ? t.errors.loginExpired
         : t.errors.loginFailed;
+    case 'INSUFFICIENT_RESOURCES':
+      return t.errors.insufficient;
+    case 'TILE_NOT_BUILDABLE':
+      return t.errors.tileNotBuildable;
+    case 'BUILDING_LIMIT_REACHED':
+      return t.errors.buildingLimit;
+    case 'BUILDING_DEPENDENCY_MISSING':
+      return t.errors.dependencyMissing;
+    case 'DEPOSIT_DEPLETED':
+      return t.errors.depositDepleted;
+    case 'JOB_IN_PROGRESS':
+      return t.errors.jobInProgress;
+    case 'BUILDING_NOT_CANCELLABLE':
+      return t.errors.notCancellable;
+    case 'REGION_NOT_ADJACENT':
+      return t.errors.notAdjacent;
     case 'VALIDATION_ERROR': {
       const problem = validationProblem(error);
       return problem ? t.nameProblems[problem] : t.errors.generic;

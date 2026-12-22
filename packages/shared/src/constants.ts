@@ -9,8 +9,5 @@ export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key' as const;
 /** Header carrying the per-request correlation id. */
 export const REQUEST_ID_HEADER = 'x-request-id' as const;
 
-export const RESOURCE_CODES = ['MATTER', 'ENERGY', 'CRYSTAL', 'DATA', 'RELIC'] as const;
-export type ResourceCode = (typeof RESOURCE_CODES)[number];
-
 export const SUPPORTED_LANGUAGES = ['uz', 'en'] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];

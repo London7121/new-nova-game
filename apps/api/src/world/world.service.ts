@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 
 import {
+  type BuildingCode,
   ErrorCode,
   orthogonalNeighbours,
   REGION_ARCHETYPES,
@@ -19,6 +20,7 @@ import {
   type Terrain,
   type WorldSummary,
 } from '@afterworld/shared';
+import { CLAIM_SIZE } from '@afterworld/game-engine';
 import { generateRegion, GENERATOR_VERSION, ORIGIN } from '@afterworld/world-generator';
 
 import { ApiException } from '../common/api.exception.js';
@@ -27,7 +29,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import type { WorldRegion } from '../generated/prisma/client.js';
 import { RedisService } from '../redis/redis.service.js';
 
-interface WorldRef {
+export interface WorldRef {
   id: string;
   seed: string;
 }
@@ -99,7 +101,7 @@ export class WorldService {
   }
 
   /** Viewport-bounded map: never the whole world (GDD §15). */
-  async map(query: MapQuery): Promise<MapResponse> {
+  async map(query: MapQuery, viewerId: string | null = null): Promise<MapResponse> {
     const world = await this.getWorld();
     await this.ensureOrigin();
     const { x, y, radius } = query;
@@ -127,7 +129,60 @@ export class WorldService {
         }
       }
     }
-    return { center: { x, y }, radius, regionSize: REGION_SIZE, regions, frontier };
+    const windowIds = known
+      .filter((r) => Math.abs(r.regionX - x) <= radius && Math.abs(r.regionY - y) <= radius)
+      .map((r) => r.id);
+    const [claimRows, buildingRows] = await Promise.all([
+      this.prisma.starterClaim.findMany({
+        where: { regionId: { in: windowIds } },
+        select: {
+          originX: true,
+          originY: true,
+          userId: true,
+          user: { select: { profile: { select: { displayName: true } } } },
+        },
+      }),
+      this.prisma.building.findMany({
+        where: {
+          tile: { regionId: { in: windowIds } },
+          status: { notIn: ['CANCELLED', 'DESTROYED'] },
+        },
+        select: {
+          status: true,
+          ownerUserId: true,
+          definition: { select: { code: true } },
+          tile: {
+            select: {
+              localX: true,
+              localY: true,
+              region: { select: { regionX: true, regionY: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    return {
+      center: { x, y },
+      radius,
+      regionSize: REGION_SIZE,
+      regions,
+      frontier,
+      claims: claimRows.map((c) => ({
+        originX: c.originX,
+        originY: c.originY,
+        size: CLAIM_SIZE,
+        ownerName: c.user.profile?.displayName ?? null,
+        mine: c.userId === viewerId,
+      })),
+      structures: buildingRows.map((b) => ({
+        x: b.tile.region.regionX * REGION_SIZE + b.tile.localX,
+        y: b.tile.region.regionY * REGION_SIZE + b.tile.localY,
+        code: b.definition.code as BuildingCode,
+        status: b.status,
+        mine: b.ownerUserId === viewerId,
+      })),
+    };
   }
 
   async region(coords: RegionCoords): Promise<RegionView> {
@@ -155,6 +210,7 @@ export class WorldService {
     userId: string,
     coords: RegionCoords,
     now = new Date(),
+    onFirstDiscovery?: (tx: Db) => Promise<void>,
   ): Promise<DiscoverResponse> {
     const world = await this.getWorld();
     await this.ensureOrigin();
@@ -191,6 +247,7 @@ export class WorldService {
             discoveredAt: now,
           },
         });
+        if (onFirstDiscovery) await onFirstDiscovery(tx);
         return created;
       });
       this.logger.log(
@@ -221,7 +278,7 @@ export class WorldService {
     return { id: world.id, seed: world.worldSeed };
   }
 
-  private findDiscovered(world: WorldRef, coords: RegionCoords): Promise<WorldRegion | null> {
+  findDiscovered(world: WorldRef, coords: RegionCoords): Promise<WorldRegion | null> {
     return this.prisma.worldRegion.findFirst({
       where: {
         worldId: world.id,
@@ -233,7 +290,7 @@ export class WorldService {
   }
 
   /** Generates a region and writes it with all of its tiles, in the caller's transaction. */
-  private async persistRegion(
+  async persistRegion(
     tx: Db,
     world: WorldRef,
     coords: RegionCoords,

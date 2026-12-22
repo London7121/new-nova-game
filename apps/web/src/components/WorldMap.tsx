@@ -4,6 +4,8 @@ import {
   MAP_MAX_RADIUS,
   orthogonalNeighbours,
   REGION_SIZE,
+  type BuildingCode,
+  type MapResponse,
   type RegionCoords,
   type RegionView,
 } from '@afterworld/shared';
@@ -26,6 +28,14 @@ const TAP_SLOP_PX = 6;
 const BACKGROUND = '#05070b';
 const FOG = 'rgba(138, 149, 168, 0.22)';
 const HOME: { x: number; y: number } = { x: REGION_SIZE / 2, y: REGION_SIZE / 2 };
+const CLAIM_MINE = '#5ec8ff';
+const CLAIM_OTHER = 'rgba(255, 255, 255, 0.55)';
+const STRUCTURE_COLORS: Readonly<Record<BuildingCode, string>> = {
+  WAYFINDER_BEACON: '#ffd54a',
+  FLUX_GENERATOR: '#ff8a3d',
+  DEPOT: '#e7ecf5',
+  MATTER_EXTRACTOR: '#c06cff',
+};
 
 interface LoadedRegion {
   view: RegionView;
@@ -55,14 +65,32 @@ function maxHazard(hazard: string): number {
   return max;
 }
 
-export function WorldMap({ t }: { t: Dictionary }) {
+type MapClaim = MapResponse['claims'][number];
+type MapStructure = MapResponse['structures'][number];
+
+export function WorldMap({
+  t,
+  home,
+}: {
+  t: Dictionary;
+  home?: { x: number; y: number } | undefined;
+}) {
+  const homeCamera = home ?? HOME;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const regionsRef = useRef(new Map<string, LoadedRegion>());
   const frontierRef = useRef(new Map<string, RegionCoords>());
+  const claimsRef = useRef(new Map<string, MapClaim>());
+  const structuresRef = useRef(new Map<string, MapStructure>());
   const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
 
-  const [camera, setCamera] = useState(HOME);
+  const [camera, setCamera] = useState(homeCamera);
+  // The base loads after the map can open: centre on it once it is known.
+  const homeX = home?.x;
+  const homeY = home?.y;
+  useEffect(() => {
+    if (homeX !== undefined && homeY !== undefined) setCamera({ x: homeX, y: homeY });
+  }, [homeX, homeY]);
   const [zoom, setZoom] = useState(1);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [revision, setRevision] = useState(0);
@@ -92,6 +120,11 @@ export function WorldMap({ t }: { t: Dictionary }) {
         for (const coords of map.frontier) {
           const key = regionKey(coords);
           if (!regionsRef.current.has(key)) frontierRef.current.set(key, coords);
+        }
+        for (const claim of map.claims)
+          claimsRef.current.set(`${claim.originX},${claim.originY}`, claim);
+        for (const structure of map.structures) {
+          structuresRef.current.set(`${structure.x},${structure.y}`, structure);
         }
         setError(null);
         setRevision((r) => r + 1);
@@ -160,6 +193,32 @@ export function WorldMap({ t }: { t: Dictionary }) {
       ctx.fillRect(sx + 1, sy + 1, regionPx - 2, regionPx - 2);
       ctx.fillStyle = 'rgba(231, 236, 245, 0.7)';
       ctx.fillText('?', sx + regionPx / 2, sy + regionPx / 2);
+    }
+
+    const tileToScreen = (x: number, y: number) => ({
+      px: Math.round((x - camera.x) * tilePx + size.width / 2),
+      py: Math.round((y - camera.y) * tilePx + size.height / 2),
+    });
+    ctx.lineWidth = 2;
+    for (const claim of claimsRef.current.values()) {
+      const { px, py } = tileToScreen(claim.originX, claim.originY);
+      const side = claim.size * tilePx;
+      if (px + side < 0 || py + side < 0 || px > size.width || py > size.height) continue;
+      ctx.strokeStyle = claim.mine ? CLAIM_MINE : CLAIM_OTHER;
+      ctx.strokeRect(px, py, side, side);
+    }
+    for (const structure of structuresRef.current.values()) {
+      const { px, py } = tileToScreen(structure.x, structure.y);
+      if (px + tilePx < 0 || py + tilePx < 0 || px > size.width || py > size.height) continue;
+      const inset = Math.max(1, Math.floor(tilePx / 5));
+      ctx.fillStyle =
+        structure.status === 'ACTIVE' ? STRUCTURE_COLORS[structure.code] : 'rgba(255,255,255,0.55)';
+      ctx.fillRect(
+        px + inset,
+        py + inset,
+        Math.max(2, tilePx - 2 * inset),
+        Math.max(2, tilePx - 2 * inset),
+      );
     }
 
     if (selection) {
@@ -266,7 +325,7 @@ export function WorldMap({ t }: { t: Dictionary }) {
             type="button"
             className="map-button"
             aria-label={t.world.recenter}
-            onClick={() => setCamera(HOME)}
+            onClick={() => setCamera(homeCamera)}
           >
             ⌂
           </button>

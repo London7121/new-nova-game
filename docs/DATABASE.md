@@ -62,6 +62,27 @@ local_x, local_y`), with CHECKs on coordinates (0–31), elevation (0–255) and
   `region_id WHERE discovery_type = 'REGION'` allows one first discoverer per
   region.
 
-`world_history` comes in Sprint 3 in a minimal form, because onboarding writes
-the first World Memory event when the Wayfinder Beacon is built. Sprint 5 then
-extends it.
+### Sprint 3 notes
+
+- `resources` is seeded by the migration with the five GDD resources.
+- `inventories` holds player stock (unique `player_id, resource_code`, CHECK
+  `quantity >= 0`). Settlement stock is added in Sprint 4 (correction 4).
+- `resource_ledger` is append-only (trigger), with CHECKs `delta <> 0` and
+  `balance_after >= 0` and a unique `idempotency_key`.
+- `starter_claims` stores one personal claim per player (unique `user_id`) as a
+  slot of a region (unique `region_id, slot`); the slot grid keeps claims apart
+  (P5, P6). Its 25 tiles are rows in `territories` with status `PROTECTED`.
+- `world_sites` holds deposits (and later anomalies, ruins, landmarks), one per
+  tile. The GDD puts `site_id` on `world_tiles`; here the site points to its
+  tile instead, which needs no change to the large tiles table.
+- `building_definitions` mirrors the rules in `packages/economy`; the API writes
+  it on first use.
+- `buildings` adds a `CANCELLED` status to the GDD lifecycle for construction
+  that was cancelled. A partial unique index allows one building per tile that
+  is not `DESTROYED` or `CANCELLED` (correction 1).
+- `production_jobs` holds construction and gathering jobs (CHECK: each type has
+  exactly its own target). A partial unique index allows one pending gathering
+  job per player.
+- `world_history` (World Memory) is append-only. Sprint 3 writes `BEACON_LIT`;
+  Sprint 5
+  extends it.

@@ -33,6 +33,8 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@afterworld/economy": "workspace:*",
+    "@afterworld/game-engine": "workspace:*",
     "@afterworld/shared": "workspace:*",
     "@afterworld/world-generator": "workspace:*",
     "@nestjs/common": "^12.7.3",

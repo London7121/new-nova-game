@@ -132,6 +132,12 @@ SELECT region_x, region_y, archetype, state, discovered_at
 SELECT r.region_x, r.region_y, p.display_name, d.discovered_at
   FROM discoveries d JOIN world_regions r ON r.id = d.region_id
   JOIN player_profiles p ON p.user_id = d.discovered_by_user_id;  -- kim kashf etgan
+SELECT resource_code, quantity FROM inventories;            -- resurslar
+SELECT reason_code, resource_code, delta, balance_after, created_at
+  FROM resource_ledger ORDER BY created_at DESC LIMIT 20;  -- resurs harakatlari
+SELECT d.code, b.status, b.created_at FROM buildings b
+  JOIN building_definitions d ON d.id = b.definition_id;   -- binolar
+SELECT event_type, occurred_at FROM world_history ORDER BY occurred_at DESC;  -- Dunyo Xotirasi
 \q                                                      -- chiqish
 ```
 
@@ -160,7 +166,11 @@ Ulanish ma’lumotlari: host `localhost`, port `5432`, foydalanuvchi
 5. **Dunyo** tabi: markazda (0, 0) yashil hudud, atrofida «?» belgili tumanli
    hududlar. Xaritani barmoq bilan suring, +/− bilan kattalashtiring, ⌂ bilan
    markazga qayting. Tumanli hududni bosing → **Kashf etish** → hudud ochiladi
-   va uning yonidagi yangi tumanli hududlar paydo bo‘ladi.
+   va uning yonidagi yangi tumanli hududlar paydo bo‘ladi (5 ENERGY turadi).
+6. **Yaratish** tabi: 5×5 yeringiz, o‘rtada ◆ kon. Konni bosing → **Yig‘ish**
+   (30 soniya, +20 MATTER). Bo‘sh katakni bosing → **Wayfinder Beacon** →
+   **Qurish** (1 daqiqa). Beacon yongach u xaritada sariq nuqta bo‘lib ko‘rinadi.
+   Yuqorida ◆ MATTER va ⚡ ENERGY miqdori turadi.
 
 ## 5. Telegram uchun HTTPS tunnel
 
@@ -219,9 +229,11 @@ docker exec -i afterworld-postgres-1 pg_restore -U afterworld -d afterworld --cl
 | ------ | ------------------------------------------------------ | -------------------------------- |
 | 0      | Monorepo, Docker, CI, health check, bot qobig‘i        | Tayyor                           |
 | 1      | Telegram orqali kirish, sessiyalar, profil, onboarding | Tayyor, Telegram’da sinalgan     |
-| 2      | Dunyo generatori, regionlar, xarita                    | Tayyor, Telegram’da sinash kerak |
+| 2      | Dunyo generatori, regionlar, xarita                    | Tayyor, Telegram’da sinalgan     |
+| 3      | Inventar, ledger, binolar, qurilish, ishlab chiqarish  | Tayyor, Telegram’da sinash kerak |
 
 - [AFTERWORLD_GDD_v1.0.md](AFTERWORLD_GDD_v1.0.md) — o‘yin dizayni (asosiy hujjat).
 - [DECISIONS.md](DECISIONS.md) — texnik va mahsulot qarorlari.
 - [API.md](API.md), [DATABASE.md](DATABASE.md) — API va baza.
 - [WORLD_GENERATION.md](WORLD_GENERATION.md) — dunyo generatori va kashfiyot qoidalari.
+- [ECONOMY.md](ECONOMY.md) — resurslar, ishlab chiqarish va binolar.

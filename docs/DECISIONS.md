@@ -47,6 +47,18 @@ here once answered.
 | T27 | The map is drawn on a plain Canvas 2D: each region is rendered once to a 32 × 32 bitmap and scaled up      | Smaller and simpler than PixiJS for flat square tiles; it stays smooth on low-end phones. PixiJS can come back for effects.      |
 | T28 | `GET /world/map` takes `radius` (0–2 regions around `x, y`) instead of the GDD's `zoom`                    | The client controls zoom locally; the server only needs to know which regions to send, and the response size stays bounded.      |
 
+## Technical decisions (Sprint 3, 2026-12-22)
+
+| #   | Decision                                                                                                                             | Why                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| T29 | Production and jobs are settled lazily: every economy read or action of a player first finishes due jobs and pays elapsed production | Exact without a scheduler and cheap at this scale. A BullMQ worker for notifications comes in Sprint 5. |
+| T30 | One row lock per player (`SELECT … FOR UPDATE` on the profile) serializes that player's economy changes                              | Rules out double spending and double completion without optimistic retry loops.                         |
+| T31 | Inventory changes are a conditional `UPDATE … WHERE quantity + delta >= 0` plus one ledger row with a unique key per resource        | The database refuses negative stock and repeated changes even if application code had a bug.            |
+| T32 | Fractions of produced units are carried per building in thousandths                                                                  | Integer-only maths with no drift, however often a player opens the app.                                 |
+| T33 | Starter claims use a fixed slot grid and a unique `(region, slot)`                                                                   | Spacing is guaranteed by construction and concurrent placements resolve in the database.                |
+| T34 | `buildings` gets a `CANCELLED` status; sites reference their tile instead of tiles referencing sites                                 | Cancelled construction stays visible in history; no migration of the large tiles table.                 |
+| T35 | Building definitions are code (`packages/economy`) mirrored into `building_definitions` on first use                                 | One source of truth that is typed, tested and reviewed; the table keeps the GDD schema and history.     |
+
 ## Proposed schema corrections (applied in the sprint that adds each table)
 
 These close gaps in GDD §14 without changing game rules.
@@ -67,11 +79,7 @@ These close gaps in GDD §14 without changing game rules.
 
 ## Open questions for the product owner (asked when their sprint starts)
 
-- **Sprint 3:** what owns a starter claim and the first Wayfinder Beacon before
-  the player has a settlement? `settlement_id` would be nullable for personal
-  assets. A second question: the gather action endpoint, since GDD §15 lists none.
-- **Sprint 3:** does discovering a region cost anything (energy, resources) and
-  does it give XP or reputation? Today it is free and gives nothing.
+- Sprint 3 questions are answered in P4–P8.
 - The rest of GDD §21, each in its own sprint.
 - Later, not blocking: should display-name changes have a cooldown or a cost, and
   should names pass a profanity filter (related to GDD §21 #10)? Today renames
@@ -79,8 +87,32 @@ These close gaps in GDD §14 without changing game rules.
 
 ## Product decisions
 
-| #   | Date       | Decision                                                                                                                               |
-| --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | 2026-12-22 | Players choose their own display name during onboarding (suggested from the Telegram first name) and can change it later from Profile. |
-| P2  | 2026-12-22 | GDD §21 #7: the map is **tile-based 2D** (top-down square tiles), not isometric or hybrid.                                             |
-| P3  | 2026-12-22 | A region is **32 × 32 tiles** (1024 tiles).                                                                                            |
+| #   | Date       | Decision                                                                                                                                                                  |
+| --- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | 2026-12-22 | Players choose their own display name during onboarding (suggested from the Telegram first name) and can change it later from Profile.                                    |
+| P2  | 2026-12-22 | GDD §21 #7: the map is **tile-based 2D** (top-down square tiles), not isometric or hybrid.                                                                                |
+| P3  | 2026-12-22 | A region is **32 × 32 tiles** (1024 tiles).                                                                                                                               |
+| P4  | 2026-12-22 | Before a player founds a settlement, their starter claim and buildings are **personal assets** owned by the player. Moving them into a settlement is decided in Sprint 4. |
+| P5  | 2026-12-22 | The starter claim is placed **automatically** on the nearest free dry land to the world origin, keeping space between players; a new region is opened when needed.        |
+| P6  | 2026-12-22 | A starter claim is **5 × 5 tiles**, with at least 3 free tiles between neighbouring claims.                                                                               |
+| P7  | 2026-12-22 | MATTER is gathered by hand from a **deposit** inside the claim: a 30-second server job, a limited reserve that regenerates over time.                                     |
+| P8  | 2026-12-22 | Starter balance, **medium tempo** (all values are configuration, see ECONOMY.md): table below.                                                                            |
+
+#### P8: starter balance (economy rules v1)
+
+- Starter grant, once per player: 100 MATTER, 50 ENERGY.
+- Storage: 500 per resource, +500 for each active Depot. Offline accumulation is capped at 8 hours.
+- Gathering: 30 s → +20 MATTER. Deposit reserve 100, regenerates 1 MATTER per minute. One gathering job at a time.
+
+| Building         | Cost                   | Build time | Effect                                                               | Requires          |
+| ---------------- | ---------------------- | ---------- | -------------------------------------------------------------------- | ----------------- |
+| Wayfinder Beacon | 50 MATTER              | 1 min      | Marks the claim on the map; first World Memory event. One per player | —                 |
+| Flux Generator   | 80 MATTER              | 5 min      | +6 ENERGY per hour                                                   | —                 |
+| Depot            | 100 MATTER             | 5 min      | +500 storage per resource                                            | —                 |
+| Matter Extractor | 120 MATTER + 20 ENERGY | 10 min     | +12 MATTER per hour, uses 2 ENERGY per hour                          | Generator + Depot |
+
+- Cancelling a building under construction refunds 50 % of its cost.
+- XP: Wayfinder Beacon 50, any other building 25, discovering a new region 10.
+- Levels: 2 at 100 XP, 3 at 300, 4 at 700, 5 at 1500, 6 at 3000, 7 at 6000.
+- Discovering a region costs 5 ENERGY.
+- Building upgrades come in a later sprint.
