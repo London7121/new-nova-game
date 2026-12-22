@@ -21,6 +21,20 @@ here once answered.
 | T11 | Docker images are built with `pnpm deploy --legacy`                               | Images stay self-contained without injecting workspace packages, which would break live source consumption during development. |
 | T12 | Local Docker runs on Colima (Lima, `vz`)                                          | Installs without root access or a GUI. Docker Desktop and OrbStack work equally well.                                          |
 
+## Technical decisions (Sprint 1, 2026-12-22)
+
+| #   | Decision                                                                                                        | Why                                                                                                                                  |
+| --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| T13 | Access tokens are HS256 JWTs (`jose`), 15 minutes; the session row is checked on every request                  | Logout and bans apply at once. One indexed primary-key read per request is cheap at this scale.                                      |
+| T14 | Refresh token = `<session id>.<secret>`; one `auth_sessions` row per login stores the hash of the newest secret | Rotation is a compare-and-swap on one row. An older secret for the same session proves reuse, and the session is revoked.            |
+| T15 | Init data is valid for 1 hour and each signature is accepted once (Redis `SET NX`, fail closed)                 | GDD §16 asks to reject stale and replayed login data. Reloads resume with the refresh token, so they do not need init data again.    |
+| T16 | The Mini App keeps the refresh token in `localStorage` and the access token in memory; renewal is single-flight | Works the same in every Telegram WebView. Parallel renewals would look like token reuse and end the session.                         |
+| T17 | The Mini App calls the API on its own origin (`/api/v1`): Vite proxies it in development, nginx in production   | One HTTPS tunnel is enough to test in real Telegram, and no CORS is involved.                                                        |
+| T18 | Rate limits are fixed windows in Redis per client IP and fail open                                              | They protect capacity, not correctness. Express `trust proxy` (`TRUST_PROXY`) decides which proxy may supply the client IP.          |
+| T19 | Idempotency is a route interceptor (`@Idempotent()`) that stores the response after the handler commits         | Enough for profile edits. Ledger writes (Sprint 3) will record the key inside the same transaction as the mutation for exactly-once. |
+| T20 | Display names are unique case-insensitively through a `display_name_key` column                                 | Prisma cannot declare expression indexes; a plain column keeps the constraint visible in the schema.                                 |
+| T21 | Integration tests run on `<database>_test` and Redis database 15, and truncate tables between tests             | Development data is never touched; the global setup applies migrations first.                                                        |
+
 ## Proposed schema corrections (applied in the sprint that adds each table)
 
 These close gaps in GDD §14 without changing game rules.
@@ -28,8 +42,9 @@ These close gaps in GDD §14 without changing game rules.
 1. `buildings.tile_id` gets a **partial** unique index (`WHERE status <> 'DESTROYED'`)
    instead of a plain UNIQUE. A destroyed building's row stays in place, and the
    tile can still be built on again (Sprint 3).
-2. A new `auth_sessions` table stores hashed refresh tokens with a `family_id`.
-   This is what makes rotation and reuse detection possible (Sprint 1).
+2. A new `auth_sessions` table makes rotation and reuse detection possible. As
+   built in Sprint 1, each row is one refresh-token family (one login) and holds
+   the hash of its newest secret, so no separate `family_id` is needed.
 3. A new `settlement_invitations` table holds the token, expiry and inviter
    behind `/invitations/:invitationId` and deep-link invites (Sprint 4).
 4. `inventories` and `resource_ledger` get nullable `player_id` and
@@ -45,7 +60,12 @@ These close gaps in GDD §14 without changing game rules.
   assets. A second question: the gather action endpoint, since GDD §15 lists none.
 - **Sprint 2:** region size (tiles per region) and map style (GDD §21 #7).
 - The rest of GDD §21, each in its own sprint.
+- Later, not blocking: should display-name changes have a cooldown or a cost, and
+  should names pass a profanity filter (related to GDD §21 #10)? Today renames
+  are unlimited and only reserved names are blocked.
 
 ## Product decisions
 
-_None recorded yet._
+| #   | Date       | Decision                                                                                                                               |
+| --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | 2026-12-22 | Players choose their own display name during onboarding (suggested from the Telegram first name) and can change it later from Profile. |

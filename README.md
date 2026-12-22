@@ -4,6 +4,9 @@ A persistent, asynchronous civilization sandbox for Telegram (Mini App + bot).
 Players share one world, NOVA. The full design lives in
 [docs/AFTERWORLD_GDD_v1.0.md](docs/AFTERWORLD_GDD_v1.0.md).
 
+> **O‘zbekcha qo‘llanma:** yangi kompyuterda ishga tushirish, kalitlar qayerdaligi,
+> bazani ko‘rish va tekshirish — [docs/QOLLANMA.md](docs/QOLLANMA.md).
+
 ## Repository layout
 
 ```text
@@ -37,6 +40,7 @@ corepack enable
 pnpm install
 cp .env.example .env          # then edit secrets
 pnpm infra:up                 # PostgreSQL 17 + Redis 8
+pnpm --filter @afterworld/api run db:deploy   # apply migrations
 pnpm dev                      # api :3000, web :5173, bot (needs a token)
 ```
 
@@ -47,9 +51,15 @@ pnpm dev                      # api :3000, web :5173, bot (needs a token)
 ### Telegram bot
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put the token in
-   `TELEGRAM_BOT_TOKEN` in your local `.env`.
+   `TELEGRAM_BOT_TOKEN` in your local `.env`. The API uses it too, server-side
+   only, to verify Mini App logins. Set `AUTH_JWT_SECRET` to 32+ random
+   characters (`openssl rand -base64 48`).
 2. Telegram opens Mini Apps over HTTPS only. For local testing, expose the web dev
-   server through an HTTPS tunnel and set `WEB_APP_URL` to that URL.
+   server through an HTTPS tunnel, for example
+   `cloudflared tunnel --url http://localhost:5173`, set `WEB_APP_URL` to the
+   tunnel URL and restart the bot. The dev server proxies `/api` to the API, so
+   one tunnel serves both. Opening the Mini App from the bot's menu button or
+   `/start` then logs you in with your Telegram account.
 3. Locally the bot uses long polling. In production, set `TELEGRAM_WEBHOOK_URL`
    and `TELEGRAM_WEBHOOK_SECRET`; the bot then serves `POST /telegram/webhook`
    and checks the secret token header.

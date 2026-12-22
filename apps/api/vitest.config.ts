@@ -15,5 +15,9 @@ export default defineConfig({
   ],
   resolve: { conditions: ['@afterworld/source'] },
   ssr: { resolve: { conditions: ['@afterworld/source'] } },
-  test: { include: ['src/**/*.test.ts'] },
+  test: {
+    include: ['src/**/*.test.ts'],
+    // Integration tests need PostgreSQL and Redis: `pnpm test:integration`.
+    exclude: ['src/**/*.int.test.ts', '**/node_modules/**'],
+  },
 });

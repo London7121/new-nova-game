@@ -12,6 +12,7 @@ export function configureApp(app: NestExpressApplication): AppConfig {
   const config = app.get<AppConfig>(APP_CONFIG);
 
   app.disable('x-powered-by');
+  app.set('trust proxy', config.TRUST_PROXY);
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix(API_BASE_PATH.replace(/^\//, ''));

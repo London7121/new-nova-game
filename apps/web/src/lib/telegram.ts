@@ -4,7 +4,7 @@
  */
 interface TelegramWebApp {
   initData: string;
-  initDataUnsafe: { user?: { language_code?: string } };
+  initDataUnsafe: { user?: { first_name?: string; language_code?: string } };
   colorScheme: 'light' | 'dark';
   platform: string;
   version: string;

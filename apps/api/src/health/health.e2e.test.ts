@@ -38,6 +38,8 @@ describe('HTTP: /api/v1/health', () => {
     process.env['NODE_ENV'] = 'test';
     process.env['DATABASE_URL'] = 'postgresql://test:test@localhost:5432/test';
     process.env['REDIS_URL'] = 'redis://localhost:6379';
+    process.env['TELEGRAM_BOT_TOKEN'] = '123456789:AAEhBP0av28d2nBNxAo6w1v5yC9cNkCxCbE';
+    process.env['AUTH_JWT_SECRET'] = 'test-secret-test-secret-test-secret-0000';
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)

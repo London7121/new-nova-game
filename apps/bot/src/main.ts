@@ -15,6 +15,11 @@ try {
 
 const bot = createBot({ token: env.TELEGRAM_BOT_TOKEN, webAppUrl: env.WEB_APP_URL });
 
+// The chat menu button opens the Mini App directly, next to the message field.
+await bot.api.setChatMenuButton({
+  menu_button: { type: 'web_app', text: 'NOVA', web_app: { url: env.WEB_APP_URL } },
+});
+
 await bot.api.setMyCommands([
   { command: 'start', description: 'NOVA’ni ochish / Open NOVA' },
   { command: 'help', description: 'Yordam / Help' },

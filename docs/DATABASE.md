@@ -30,6 +30,24 @@ corrections listed in [DECISIONS.md](DECISIONS.md).
 | 6      | trade_listings, trade_orders                                                                                                     |
 | 7      | battle_orders, battle_participants                                                                                               |
 
+### Sprint 1 notes
+
+- `player_profiles.display_name` is nullable until onboarding. Uniqueness is
+  case-insensitive through `display_name_key` (lower-cased NFKC form, unique),
+  instead of a plain UNIQUE on `display_name`. A CHECK keeps both columns null
+  or both set.
+- `auth_sessions` holds one row per login (a refresh-token family): the SHA-256
+  of the current refresh secret, a rotation counter, expiry and revocation. See
+  DECISIONS.md, correction 2.
+- `audit_logs` is append-only, enforced by a trigger that rejects UPDATE and
+  DELETE. Users are suspended or banned, never deleted, so the audit actor FK is
+  `ON DELETE RESTRICT`.
+- `idempotency_records` rows expire after 24 hours. An expired key is replaced
+  on next use; a periodic cleanup job comes with the job queue (Sprint 5).
+- CHECK constraints: `level >= 1`, `creation_xp >= 0`, `legacy_score >= 0`.
+- Integration tests (`pnpm test:integration`) derive `<database>_test` from
+  `DATABASE_URL`, apply migrations there and use Redis database 15.
+
 `world_history` comes in Sprint 3 in a minimal form, because onboarding writes
 the first World Memory event when the Wayfinder Beacon is built. Sprint 5 then
 extends it.

@@ -33,6 +33,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://afterworld:afterworld@localhost:5432/afterworld_test
       REDIS_URL: redis://localhost:6379
+      # Test-only placeholders: no real bot is contacted in CI.
+      TELEGRAM_BOT_TOKEN: '123456789:AAEhBP0av28d2nBNxAo6w1v5yC9cNkCxCbE'
+      AUTH_JWT_SECRET: ci-only-signing-key-not-a-secret-0123456789
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -50,6 +53,8 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run test
+      - name: Integration tests (PostgreSQL + Redis)
+        run: pnpm run test:integration
       - run: pnpm run build
       - name: Apply migrations to a clean database
         run: pnpm --filter @afterworld/api run db:deploy

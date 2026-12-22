@@ -3,10 +3,12 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ErrorCode, type HealthResponse } from '@afterworld/shared';
 
+import { Public } from '../auth/auth-context.js';
 import { ApiException } from '../common/api.exception.js';
 import { HealthService } from './health.service.js';
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}

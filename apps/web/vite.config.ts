@@ -1,13 +1,33 @@
 import react from '@vitejs/plugin-react';
-import { defaultClientConditions } from 'vite';
+import { defaultClientConditions, loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
+const ENV_DIR = '../..';
+
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
-  envDir: '../..',
+  envDir: ENV_DIR,
   // Consume workspace packages from source: no package build needed for dev or tests.
   resolve: { conditions: ['@afterworld/source', ...defaultClientConditions] },
-  server: { host: true, port: 5173, strictPort: true },
+  // Vitest runs modules through the SSR pipeline: read workspace sources there too.
+  ssr: { resolve: { conditions: ['@afterworld/source'] } },
+  server: {
+    host: true,
+    port: 5173,
+    strictPort: true,
+    // Same origin as in production (nginx): one HTTPS tunnel serves app and API.
+    proxy: {
+      '/api': { target: `http://localhost:${loadEnv(mode, ENV_DIR, '')['API_PORT'] ?? '3000'}` },
+    },
+    // Telegram needs HTTPS, so local testing goes through a tunnel.
+    allowedHosts: [
+      '.trycloudflare.com',
+      '.ngrok-free.app',
+      '.pinggy.link',
+      '.pinggy-free.link',
+      '.pinggy.net',
+    ],
+  },
   build: {
     rolldownOptions: {
       output: {
@@ -22,4 +42,4 @@ export default defineConfig({
     },
   },
   test: { include: ['src/**/*.test.ts'] },
-});
+}));
