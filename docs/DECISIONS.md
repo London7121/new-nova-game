@@ -35,6 +35,18 @@ here once answered.
 | T20 | Display names are unique case-insensitively through a `display_name_key` column                                 | Prisma cannot declare expression indexes; a plain column keeps the constraint visible in the schema.                                 |
 | T21 | Integration tests run on `<database>_test` and Redis database 15, and truncate tables between tests             | Development data is never touched; the global setup applies migrations first.                                                        |
 
+## Technical decisions (Sprint 2, 2026-12-22)
+
+| #   | Decision                                                                                                   | Why                                                                                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| T22 | The generator uses integer math only, over global tile coordinates, with a golden test per version         | Byte-identical output on every platform (GDD §3), seamless region borders, and an accidental change fails CI.                    |
+| T23 | The world seed is 32 random bytes created when the world row is first made, and never leaves the server    | Players cannot predict undiscovered land by running the open generator themselves.                                               |
+| T24 | Discovery needs an orthogonally adjacent discovered region                                                 | Exploration spreads as a connected frontier. Diagonal steps would let players skip corners.                                      |
+| T25 | First discovery is enforced by a partial unique index on `discoveries(region_id) WHERE type = 'REGION'`    | Concurrent discoveries of one region resolve in the database: one winner, the rest read the stored region.                       |
+| T26 | Regions travel as compact strings (1024 terrain letters, 1024 hazard digits), cached in Redis for 24 hours | About 2 KB per region instead of ~60 KB of JSON objects. The cache key includes the region version, so a change cannot go stale. |
+| T27 | The map is drawn on a plain Canvas 2D: each region is rendered once to a 32 × 32 bitmap and scaled up      | Smaller and simpler than PixiJS for flat square tiles; it stays smooth on low-end phones. PixiJS can come back for effects.      |
+| T28 | `GET /world/map` takes `radius` (0–2 regions around `x, y`) instead of the GDD's `zoom`                    | The client controls zoom locally; the server only needs to know which regions to send, and the response size stays bounded.      |
+
 ## Proposed schema corrections (applied in the sprint that adds each table)
 
 These close gaps in GDD §14 without changing game rules.
@@ -58,7 +70,8 @@ These close gaps in GDD §14 without changing game rules.
 - **Sprint 3:** what owns a starter claim and the first Wayfinder Beacon before
   the player has a settlement? `settlement_id` would be nullable for personal
   assets. A second question: the gather action endpoint, since GDD §15 lists none.
-- **Sprint 2:** region size (tiles per region) and map style (GDD §21 #7).
+- **Sprint 3:** does discovering a region cost anything (energy, resources) and
+  does it give XP or reputation? Today it is free and gives nothing.
 - The rest of GDD §21, each in its own sprint.
 - Later, not blocking: should display-name changes have a cooldown or a cost, and
   should names pass a profanity filter (related to GDD §21 #10)? Today renames
@@ -69,3 +82,5 @@ These close gaps in GDD §14 without changing game rules.
 | #   | Date       | Decision                                                                                                                               |
 | --- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | 2026-12-22 | Players choose their own display name during onboarding (suggested from the Telegram first name) and can change it later from Profile. |
+| P2  | 2026-12-22 | GDD §21 #7: the map is **tile-based 2D** (top-down square tiles), not isometric or hybrid.                                             |
+| P3  | 2026-12-22 | A region is **32 × 32 tiles** (1024 tiles).                                                                                            |

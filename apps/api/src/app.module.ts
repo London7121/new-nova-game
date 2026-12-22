@@ -15,6 +15,7 @@ import { APP_CONFIG, ConfigModule, type AppConfig } from './config/config.module
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PlayersModule } from './players/players.module.js';
+import { WorldModule } from './world/world.module.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Module({
@@ -44,6 +45,7 @@ import { RedisModule } from './redis/redis.module.js';
     HealthModule,
     AuthModule,
     PlayersModule,
+    WorldModule,
   ],
   providers: [
     // Global guards run in this order: rate limit first, then authentication.

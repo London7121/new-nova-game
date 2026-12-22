@@ -1,4 +1,9 @@
-import type { DisplayNameProblem, SupportedLanguage } from '@afterworld/shared';
+import type {
+  DisplayNameProblem,
+  RegionArchetype,
+  SupportedLanguage,
+  Terrain,
+} from '@afterworld/shared';
 
 export const TABS = ['world', 'explore', 'create', 'society', 'profile'] as const;
 export type Tab = (typeof TABS)[number];
@@ -39,6 +44,25 @@ interface Dictionary {
     rename: string;
     save: string;
     cancel: string;
+  };
+  world: {
+    archetypes: Record<RegionArchetype, string>;
+    terrains: Record<Terrain, string>;
+    region: string;
+    unexplored: string;
+    unexploredBody: string;
+    discover: string;
+    discovering: string;
+    discoveredByYou: string;
+    alreadyDiscovered: string;
+    hazard: string;
+    hazardLevels: [string, string, string, string];
+    zoomIn: string;
+    zoomOut: string;
+    recenter: string;
+    close: string;
+    hint: string;
+    mapLabel: string;
   };
 }
 
@@ -109,6 +133,42 @@ const uz: Dictionary = {
     save: 'Saqlash',
     cancel: 'Bekor qilish',
   },
+  world: {
+    archetypes: {
+      VERDANT_BASIN: 'Yashil vodiy',
+      IRON_REACH: 'Temir o‘lka',
+      CRYSTAL_EXPANSE: 'Billur kengliklar',
+      SILENT_RUINS: 'Sokin xarobalar',
+      STORMLANDS: 'Bo‘ronli yerlar',
+      FRONTIER_WILDS: 'Chegara yovvoyiligi',
+    },
+    terrains: {
+      WATER: 'Suv',
+      PLAINS: 'Tekislik',
+      FOREST: 'O‘rmon',
+      HILLS: 'Tepaliklar',
+      MOUNTAIN: 'Tog‘',
+      BARREN: 'Taqir yer',
+      CRYSTAL: 'Billur',
+      RUINS: 'Xaroba',
+      STORM: 'Bo‘ron',
+    },
+    region: 'Hudud',
+    unexplored: 'Kashf etilmagan hudud',
+    unexploredBody: 'Bu hudud hali hech kimga ma’lum emas. Uni birinchi bo‘lib kashf eting.',
+    discover: 'Kashf etish',
+    discovering: 'Kashf etilmoqda…',
+    discoveredByYou: 'Siz bu hududni birinchi bo‘lib kashf etdingiz!',
+    alreadyDiscovered: 'Bu hududni sizdan oldin boshqa o‘yinchi kashf etgan.',
+    hazard: 'Xavf',
+    hazardLevels: ['Xavfsiz', 'Past', 'O‘rta', 'Yuqori'],
+    zoomIn: 'Yaqinlashtirish',
+    zoomOut: 'Uzoqlashtirish',
+    recenter: 'Markazga qaytish',
+    close: 'Yopish',
+    hint: 'Xaritani suring. Tuman bosgan hududni bosib kashf eting.',
+    mapLabel: 'Dunyo xaritasi',
+  },
 };
 
 const en: Dictionary = {
@@ -177,6 +237,42 @@ const en: Dictionary = {
     rename: 'Change name',
     save: 'Save',
     cancel: 'Cancel',
+  },
+  world: {
+    archetypes: {
+      VERDANT_BASIN: 'Verdant Basin',
+      IRON_REACH: 'Iron Reach',
+      CRYSTAL_EXPANSE: 'Crystal Expanse',
+      SILENT_RUINS: 'Silent Ruins',
+      STORMLANDS: 'Stormlands',
+      FRONTIER_WILDS: 'Frontier Wilds',
+    },
+    terrains: {
+      WATER: 'Water',
+      PLAINS: 'Plains',
+      FOREST: 'Forest',
+      HILLS: 'Hills',
+      MOUNTAIN: 'Mountain',
+      BARREN: 'Barren',
+      CRYSTAL: 'Crystal',
+      RUINS: 'Ruins',
+      STORM: 'Storm',
+    },
+    region: 'Region',
+    unexplored: 'Unexplored region',
+    unexploredBody: 'Nobody knows this region yet. Be the first to discover it.',
+    discover: 'Discover',
+    discovering: 'Discovering…',
+    discoveredByYou: 'You are the first to discover this region!',
+    alreadyDiscovered: 'Another player discovered this region before you.',
+    hazard: 'Hazard',
+    hazardLevels: ['Safe', 'Low', 'Medium', 'High'],
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    recenter: 'Back to center',
+    close: 'Close',
+    hint: 'Drag the map. Tap a fogged region to discover it.',
+    mapLabel: 'World map',
   },
 };
 

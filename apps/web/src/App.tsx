@@ -4,6 +4,7 @@ import type { MeResponse } from '@afterworld/shared';
 
 import { Onboarding } from './components/Onboarding.js';
 import { ProfileScreen } from './components/ProfileScreen.js';
+import { WorldMap } from './components/WorldMap.js';
 import { fetchConnectionState, type ConnectionState } from './lib/api.js';
 import { NotInTelegramError } from './lib/client.js';
 import { describeError } from './lib/errors.js';
@@ -89,6 +90,8 @@ export function App() {
     );
   } else if (boot.me.profile.displayName === null) {
     content = <Onboarding t={t} me={boot.me} onComplete={setMe} />;
+  } else if (tab === 'world') {
+    content = <WorldMap t={t} />;
   } else if (tab === 'profile') {
     content = <ProfileScreen t={t} me={boot.me} onChange={setMe} />;
   } else {

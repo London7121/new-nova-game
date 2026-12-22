@@ -218,6 +218,9 @@ importers:
       '@afterworld/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@afterworld/world-generator':
+        specifier: workspace:*
+        version: link:../../packages/world-generator
       '@nestjs/common':
         specifier: ^12.7.3
         version: 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -349,7 +352,11 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/world-generator: {}
+  packages/world-generator:
+    dependencies:
+      '@afterworld/shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
 

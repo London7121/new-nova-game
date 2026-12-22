@@ -48,6 +48,20 @@ corrections listed in [DECISIONS.md](DECISIONS.md).
 - Integration tests (`pnpm test:integration`) derive `<database>_test` from
   `DATABASE_URL`, apply migrations there and use Redis database 15.
 
+### Sprint 2 notes
+
+- `world_configs` holds the single world `NOVA`. Its seed is random and secret
+  (DECISIONS.md T23); `generator_version` and `ruleset_version` are recorded.
+- `world_regions` is unique on `(world_id, region_x, region_y)` and stores the
+  region seed, archetype and generator version. A CHECK ties `state =
+'GENERATED'` to `discovered_at IS NULL`.
+- `world_tiles` has 1024 rows per discovered region (unique on `region_id,
+local_x, local_y`), with CHECKs on coordinates (0–31), elevation (0–255) and
+  hazard (0–3). `site_id` is added with sites in Sprint 3.
+- `discoveries` is append-only (trigger). A partial unique index on
+  `region_id WHERE discovery_type = 'REGION'` allows one first discoverer per
+  region.
+
 `world_history` comes in Sprint 3 in a minimal form, because onboarding writes
 the first World Memory event when the Wayfinder Beacon is built. Sprint 5 then
 extends it.

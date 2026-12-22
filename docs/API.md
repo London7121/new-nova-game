@@ -36,17 +36,33 @@ every deviation from the GDD.
 
 ## Implemented endpoints
 
-| Method | Path                    | Description                                                                                       |
-| ------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| GET    | `/api/v1/health/live`   | Liveness. `{ status: "ok" }` while the process is up                                              |
-| GET    | `/api/v1/health`        | Readiness. 200 with database and Redis checks, or 503 `SERVICE_UNAVAILABLE` with `details.health` |
-| POST   | `/api/v1/auth/telegram` | `{ initData }` → `AuthResponse`. Public. 30 requests/min per IP (shared with refresh)             |
-| POST   | `/api/v1/auth/refresh`  | `{ refreshToken }` → `AuthResponse` with a rotated refresh token. Public                          |
-| POST   | `/api/v1/auth/logout`   | Revokes the current session → `{ loggedOut: true }`                                               |
-| GET    | `/api/v1/me`            | `MeResponse`: account and profile                                                                 |
-| PATCH  | `/api/v1/me/profile`    | `{ displayName?, language? }` → `MeResponse`. Requires `Idempotency-Key`                          |
+| Method | Path                                               | Description                                                                                       |
+| ------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/health/live`                              | Liveness. `{ status: "ok" }` while the process is up                                              |
+| GET    | `/api/v1/health`                                   | Readiness. 200 with database and Redis checks, or 503 `SERVICE_UNAVAILABLE` with `details.health` |
+| POST   | `/api/v1/auth/telegram`                            | `{ initData }` → `AuthResponse`. Public. 30 requests/min per IP (shared with refresh)             |
+| POST   | `/api/v1/auth/refresh`                             | `{ refreshToken }` → `AuthResponse` with a rotated refresh token. Public                          |
+| POST   | `/api/v1/auth/logout`                              | Revokes the current session → `{ loggedOut: true }`                                               |
+| GET    | `/api/v1/me`                                       | `MeResponse`: account and profile                                                                 |
+| PATCH  | `/api/v1/me/profile`                               | `{ displayName?, language? }` → `MeResponse`. Requires `Idempotency-Key`                          |
+| GET    | `/api/v1/world`                                    | `WorldSummary`: world key, status, region size, generator version, discovered region count        |
+| GET    | `/api/v1/world/map`                                | `?x=&y=&radius=` (radius 0–2, default 1) → discovered regions in the window plus the frontier     |
+| GET    | `/api/v1/world/regions/:regionX/:regionY`          | `RegionView`, or 404 `REGION_NOT_DISCOVERED`                                                      |
+| POST   | `/api/v1/world/regions/:regionX/:regionY/discover` | → `{ region, discoveredByYou }`. Requires `Idempotency-Key`. 30/min per IP                        |
 
-Schemas live in `packages/shared/src/auth.ts` and `packages/shared/src/player.ts`.
+Schemas live in `packages/shared/src/auth.ts`, `player.ts` and `world.ts`.
+
+### World
+
+- A `RegionView` has `x`, `y`, `archetype`, `state`, `discoveredAt`, `terrain`
+  (1024 letters, row-major, see WORLD_GENERATION.md) and `hazard` (1024 digits).
+  Seeds are never sent.
+- `frontier` lists undiscovered regions in the window that share an edge with a
+  discovered region; those are the ones a player can discover.
+- Discovering a region that is not next to a discovered one returns 422
+  `REGION_NOT_ADJACENT`. Discovering an already discovered region returns 200
+  with the stored region and `discoveredByYou: false`.
+- Coordinates are integers within ±1 000 000; anything else is 400.
 
 ### Auth flow
 
@@ -83,5 +99,9 @@ rule as the issue message (`TOO_SHORT`, `TOO_LONG`, `INVALID_CHARACTERS`,
 - Two health endpoints are added, for container orchestration.
 - `PATCH /me/profile` requires an `Idempotency-Key` although it is not a POST:
   claiming a unique name is a contested write.
+- `GET /world/map` takes `radius` (regions around `x, y`) instead of `zoom`
+  (DECISIONS.md T28).
+- `GET /world/regions/:regionX/:regionY/sites`, `/world/history` and events come
+  in later sprints.
 - `POST /auth/telegram` and `POST /auth/refresh` return `{ tokens, me, isNewUser }`;
   the GDD's "user summary" is the full `MeResponse`.

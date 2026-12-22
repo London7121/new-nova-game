@@ -2,11 +2,15 @@ import { z } from 'zod';
 
 import {
   authResponseSchema,
+  discoverResponseSchema,
+  mapResponseSchema,
   errorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
   meResponseSchema,
   successEnvelopeSchema,
   type AuthResponse,
+  type DiscoverResponse,
+  type MapResponse,
   type ErrorCode,
   type MeResponse,
   type UpdateProfileRequest,
@@ -92,6 +96,20 @@ export class ApiClient {
   updateProfile(body: UpdateProfileRequest): Promise<MeResponse> {
     // One key per user action; the automatic retry below reuses it.
     return this.request(meResponseSchema, 'PATCH', '/me/profile', body, this.newKey());
+  }
+
+  getMap(x: number, y: number, radius: number): Promise<MapResponse> {
+    return this.request(mapResponseSchema, 'GET', `/world/map?x=${x}&y=${y}&radius=${radius}`);
+  }
+
+  discover(x: number, y: number): Promise<DiscoverResponse> {
+    return this.request(
+      discoverResponseSchema,
+      'POST',
+      `/world/regions/${x}/${y}/discover`,
+      undefined,
+      this.newKey(),
+    );
   }
 
   async logout(): Promise<void> {

@@ -127,6 +127,11 @@ SELECT u.first_name, p.display_name, u.language, u.status, u.created_at
   FROM users u JOIN player_profiles p ON p.user_id = u.id;  -- o‘yinchilar
 SELECT action, entity_type, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 20;
 SELECT user_id, created_at, revoked_at, revoked_reason FROM auth_sessions;  -- sessiyalar
+SELECT region_x, region_y, archetype, state, discovered_at
+  FROM world_regions ORDER BY discovered_at;               -- kashf etilgan hududlar
+SELECT r.region_x, r.region_y, p.display_name, d.discovered_at
+  FROM discoveries d JOIN world_regions r ON r.id = d.region_id
+  JOIN player_profiles p ON p.user_id = d.discovered_by_user_id;  -- kim kashf etgan
 \q                                                      -- chiqish
 ```
 
@@ -152,6 +157,10 @@ Ulanish ma’lumotlari: host `localhost`, port `5432`, foydalanuvchi
    o‘rnatadi).
 3. Telegram’da @Nova_new_game_bot → `/start` yoki **NOVA** tugmasi.
 4. Kutilgan natija: NOVA bilan tanishuv → nom tanlash → Profil.
+5. **Dunyo** tabi: markazda (0, 0) yashil hudud, atrofida «?» belgili tumanli
+   hududlar. Xaritani barmoq bilan suring, +/− bilan kattalashtiring, ⌂ bilan
+   markazga qayting. Tumanli hududni bosing → **Kashf etish** → hudud ochiladi
+   va uning yonidagi yangi tumanli hududlar paydo bo‘ladi.
 
 ## 5. Telegram uchun HTTPS tunnel
 
@@ -206,12 +215,13 @@ docker exec -i afterworld-postgres-1 pg_restore -U afterworld -d afterworld --cl
 
 ## 8. Loyiha holati va hujjatlar
 
-| Sprint | Mazmuni                                                | Holat                        |
-| ------ | ------------------------------------------------------ | ---------------------------- |
-| 0      | Monorepo, Docker, CI, health check, bot qobig‘i        | Tayyor                       |
-| 1      | Telegram orqali kirish, sessiyalar, profil, onboarding | Tayyor, Telegram’da sinalgan |
-| 2      | Dunyo generatori, regionlar, xarita                    | Boshlanmoqda                 |
+| Sprint | Mazmuni                                                | Holat                            |
+| ------ | ------------------------------------------------------ | -------------------------------- |
+| 0      | Monorepo, Docker, CI, health check, bot qobig‘i        | Tayyor                           |
+| 1      | Telegram orqali kirish, sessiyalar, profil, onboarding | Tayyor, Telegram’da sinalgan     |
+| 2      | Dunyo generatori, regionlar, xarita                    | Tayyor, Telegram’da sinash kerak |
 
 - [AFTERWORLD_GDD_v1.0.md](AFTERWORLD_GDD_v1.0.md) — o‘yin dizayni (asosiy hujjat).
 - [DECISIONS.md](DECISIONS.md) — texnik va mahsulot qarorlari.
 - [API.md](API.md), [DATABASE.md](DATABASE.md) — API va baza.
+- [WORLD_GENERATION.md](WORLD_GENERATION.md) — dunyo generatori va kashfiyot qoidalari.

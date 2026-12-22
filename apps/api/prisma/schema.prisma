@@ -42,6 +42,7 @@ model User {
   sessions           AuthSession[]
   idempotencyRecords IdempotencyRecord[]
   auditLogs          AuditLog[]
+  discoveries        Discovery[]
 
   @@map("users")
 }
@@ -127,4 +128,101 @@ model AuditLog {
   @@index([actorUserId, createdAt(sort: Desc)])
   @@index([entityType, entityId])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 2: world, regions, tiles, discoveries
+// ---------------------------------------------------------------------------
+
+enum WorldStatus {
+  ACTIVE
+  MAINTENANCE
+}
+
+/// The single shared world (GDD §2). `world_seed` never leaves the server.
+model WorldConfig {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  worldKey         String      @unique @map("world_key") @db.VarChar(32)
+  worldSeed        String      @map("world_seed") @db.VarChar(128)
+  generatorVersion Int         @map("generator_version")
+  rulesetVersion   Int         @default(1) @map("ruleset_version")
+  status           WorldStatus @default(ACTIVE)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  regions     WorldRegion[]
+  discoveries Discovery[]
+
+  @@map("world_configs")
+}
+
+enum RegionState {
+  GENERATED
+  DISCOVERED
+  MODIFIED
+}
+
+/// A persisted region. Its tiles are written once, from the generator version
+/// stored here, and never regenerated.
+model WorldRegion {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  worldId          String      @map("world_id") @db.Uuid
+  regionX          Int         @map("region_x")
+  regionY          Int         @map("region_y")
+  seed             String      @db.VarChar(128)
+  archetype        String      @db.VarChar(32)
+  generatorVersion Int         @map("generator_version")
+  state            RegionState
+  metadata         Json        @default("{}")
+  discoveredAt     DateTime?   @map("discovered_at") @db.Timestamptz(3)
+  version          Int         @default(0)
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  world       WorldConfig @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  tiles       WorldTile[]
+  discoveries Discovery[]
+
+  @@unique([worldId, regionX, regionY])
+  @@map("world_regions")
+}
+
+model WorldTile {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  regionId    String   @map("region_id") @db.Uuid
+  localX      Int      @map("local_x") @db.SmallInt
+  localY      Int      @map("local_y") @db.SmallInt
+  terrain     String   @db.VarChar(32)
+  elevation   Int      @db.SmallInt
+  hazardLevel Int      @default(0) @map("hazard_level") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  region      WorldRegion @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  discoveries Discovery[]
+
+  @@unique([regionId, localX, localY])
+  @@map("world_tiles")
+}
+
+/// Append-only record of who discovered what. A region has at most one
+/// REGION discovery (partial unique index in the migration).
+model Discovery {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  worldId            String   @map("world_id") @db.Uuid
+  regionId           String   @map("region_id") @db.Uuid
+  tileId             String?  @map("tile_id") @db.Uuid
+  discoveredByUserId String   @map("discovered_by_user_id") @db.Uuid
+  discoveryType      String   @map("discovery_type") @db.VarChar(32)
+  payload            Json     @default("{}")
+  discoveredAt       DateTime @default(now()) @map("discovered_at") @db.Timestamptz(3)
+
+  world  WorldConfig @relation(fields: [worldId], references: [id], onDelete: Restrict)
+  region WorldRegion @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  tile   WorldTile?  @relation(fields: [tileId], references: [id], onDelete: Restrict)
+  user   User        @relation(fields: [discoveredByUserId], references: [id], onDelete: Restrict)
+
+  @@index([discoveredByUserId, discoveredAt(sort: Desc)])
+  @@index([regionId])
+  @@map("discoveries")
 }

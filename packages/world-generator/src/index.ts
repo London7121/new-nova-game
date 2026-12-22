@@ -1,6 +1,11 @@
-/**
- * Deterministic procedural region generator (GDD §3).
- * Stored on every generated region so generator updates never silently regenerate land.
- * The generator itself is implemented in Sprint 2.
- */
-export const GENERATOR_VERSION = 1 as const;
+export {
+  ARCHETYPES,
+  encodeHazard,
+  encodeTerrain,
+  generateRegion,
+  GENERATOR_VERSION,
+  ORIGIN,
+  regionSeed,
+  type GeneratedRegion,
+  type GenerateRegionInput,
+} from './generate.js';
